@@ -215,6 +215,10 @@ const LABELS = {
     toolkitHelper: "Foydali iboralar",
     minWordsHint: "Tavsiya: kamida 150 so‘z",
     yourRecording: "Yozilgan ovozingiz",
+    exitConfirmTitle: "Fokus rejimidan chiqasizmi?",
+    exitConfirmBody: "Hali tekshirilmagan javoblaringiz bor. Chiqsangiz ham davom etasizmi?",
+    exitConfirmYes: "Ha, chiqish",
+    exitConfirmNo: "Mashqda qolish",
   },
   ru: {
     strategyTitle: "Стратегия и ловушки",
@@ -257,6 +261,10 @@ const LABELS = {
     toolkitHelper: "Полезные фразы",
     minWordsHint: "Цель: минимум 150 слов",
     yourRecording: "Ваша запись",
+    exitConfirmTitle: "Выйти из режима фокуса?",
+    exitConfirmBody: "У вас есть непроверенные ответы. Всё равно выйти?",
+    exitConfirmYes: "Да, выйти",
+    exitConfirmNo: "Остаться",
   },
   en: {
     strategyTitle: "Strategy & common traps",
@@ -299,6 +307,10 @@ const LABELS = {
     toolkitHelper: "Useful phrases",
     minWordsHint: "Target: 150+ words",
     yourRecording: "Your recording",
+    exitConfirmTitle: "Exit focus mode?",
+    exitConfirmBody: "You have unchecked work in progress. Exit anyway?",
+    exitConfirmYes: "Yes, exit",
+    exitConfirmNo: "Stay",
   },
 } as const;
 
@@ -362,8 +374,10 @@ export function SkillLearningStudio({
 
   // Practice Focus Mode
   const [focusMode, setFocusMode] = useState(false);
+  const [showExitConfirm, setShowExitConfirm] = useState(false);
   const toggleFocusMode = (next: boolean) => {
     setFocusMode(next);
+    setShowExitConfirm(false);
     document.documentElement.dataset.examFocus = next ? "true" : "false";
     window.dispatchEvent(new CustomEvent("exam-focus-change", { detail: next }));
   };
@@ -470,6 +484,26 @@ export function SkillLearningStudio({
     streamRef.current?.getTracks().forEach((tr) => tr.stop());
     streamRef.current = null;
     setRecording(false);
+  };
+
+  const hasUnsavedFocusWork =
+    skill === "listening" || skill === "reading"
+      ? Object.keys(answers).length > 0 && !drillResult
+      : Boolean(submission.trim()) && !aiEval;
+
+  const requestExitFocus = () => {
+    if (hasUnsavedFocusWork || recording) {
+      setShowExitConfirm(true);
+    } else {
+      audioRef.current?.pause();
+      toggleFocusMode(false);
+    }
+  };
+
+  const confirmExitFocus = () => {
+    audioRef.current?.pause();
+    if (recording) stopRecording();
+    toggleFocusMode(false);
   };
 
   const startRecording = async () => {
@@ -879,7 +913,7 @@ export function SkillLearningStudio({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => toggleFocusMode(false)}
+                onClick={requestExitFocus}
               >
                 <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
                 {ui.exitFocus}
@@ -905,7 +939,7 @@ export function SkillLearningStudio({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => toggleFocusMode(false)}
+                onClick={requestExitFocus}
                 aria-label={ui.exitFocus}
               >
                 <Minimize2 className="h-4 w-4" />
@@ -1007,49 +1041,51 @@ export function SkillLearningStudio({
                 </div>
               )}
 
-              {/* Drill Selector */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="mr-1 text-xs font-medium text-muted-foreground">
-                    {ui.realDrillsTitle}:
-                  </span>
-                  {drills.map((d, idx) => {
-                    const isDone = Boolean(completedDrills[d.id]);
-                    return (
-                      <button
-                        key={d.id}
-                        type="button"
-                        onClick={() => {
-                          setActiveDrillIdx(idx);
-                          setAnswers({});
-                          setDrillResult(null);
-                          setShowDrillDetails(false);
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-                          activeDrillIdx === idx
-                            ? "bg-primary text-primary-foreground"
-                            : isDone
-                            ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-                            : "border border-border bg-card text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        {isDone && <CheckCircle2 className="h-3 w-3" />}
-                        #{idx + 1}
-                      </button>
-                    );
-                  })}
-                </div>
+              {/* Drill Selector (hidden in focusMode so other exercise numbers don't distract) */}
+              {!focusMode && (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-xs font-medium text-muted-foreground">
+                      {ui.realDrillsTitle}:
+                    </span>
+                    {drills.map((d, idx) => {
+                      const isDone = Boolean(completedDrills[d.id]);
+                      return (
+                        <button
+                          key={d.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveDrillIdx(idx);
+                            setAnswers({});
+                            setDrillResult(null);
+                            setShowDrillDetails(false);
+                          }}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                            activeDrillIdx === idx
+                              ? "bg-primary text-primary-foreground"
+                              : isDone
+                              ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                              : "border border-border bg-card text-muted-foreground hover:text-foreground"
+                          }`}
+                        >
+                          {isDone && <CheckCircle2 className="h-3 w-3" />}
+                          #{idx + 1}
+                        </button>
+                      );
+                    })}
+                  </div>
 
-                {!focusMode && activeDrill && (
-                  <Button
-                    size="sm"
-                    onClick={() => void handleDrillCheck()}
-                    disabled={checkingDrill}
-                  >
-                    {checkingDrill ? ui.checking : ui.checkBtn}
-                  </Button>
-                )}
-              </div>
+                  {activeDrill && (
+                    <Button
+                      size="sm"
+                      onClick={() => void handleDrillCheck()}
+                      disabled={checkingDrill}
+                    >
+                      {checkingDrill ? ui.checking : ui.checkBtn}
+                    </Button>
+                  )}
+                </div>
+              )}
 
               {drillResult && (
                 <Card>
@@ -1358,7 +1394,7 @@ export function SkillLearningStudio({
                     <CardTitle className="text-base">
                       {activePrompt?.title ?? sectionTitle}
                     </CardTitle>
-                    {prompts.length > 1 && (
+                    {!focusMode && prompts.length > 1 && (
                       <div className="flex flex-wrap gap-1">
                         {prompts.slice(0, 5).map((p, idx) => (
                           <button
@@ -1660,7 +1696,7 @@ export function SkillLearningStudio({
                     <CardHeader className="pb-2">
                       <div className="flex items-center justify-between">
                         <CardTitle className="text-base">{sectionTitle}</CardTitle>
-                        {cards.length > 1 && (
+                        {!focusMode && cards.length > 1 && (
                           <div className="flex gap-1">
                             {cards.map((_, idx) => (
                               <button
@@ -1874,6 +1910,37 @@ export function SkillLearningStudio({
             </div>
           );
         })()}
+        {/* Exit Focus Confirmation Modal */}
+        {showExitConfirm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+            <div className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-card p-5 shadow-xl">
+              <div className="space-y-1.5">
+                <h3 className="text-base font-semibold">{ui.exitConfirmTitle}</h3>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {ui.exitConfirmBody}
+                </p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowExitConfirm(false)}
+                >
+                  {ui.exitConfirmNo}
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={confirmExitFocus}
+                >
+                  {ui.exitConfirmYes}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </AppShell>
   );
