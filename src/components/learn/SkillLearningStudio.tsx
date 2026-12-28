@@ -204,7 +204,6 @@ const LABELS = {
     exitFocus: "Chiqish",
     nextDrill: "Keyingi mashq",
     detailsBtn: "Tafsilotlar",
-    preListenTip: "Audio boshlashdan oldin savollarni ko‘zdan kechirib, kalit so‘zlarni aniqlab oling.",
     viewPassage: "Matn",
     viewQuestions: "Savollar",
     viewSplit: "Ikkalasi",
@@ -250,7 +249,6 @@ const LABELS = {
     exitFocus: "Выйти",
     nextDrill: "Следующее задание",
     detailsBtn: "Подробнее",
-    preListenTip: "Перед запуском аудио просмотрите вопросы и выделите ключевые слова.",
     viewPassage: "Текст",
     viewQuestions: "Вопросы",
     viewSplit: "Оба",
@@ -296,7 +294,6 @@ const LABELS = {
     exitFocus: "Exit",
     nextDrill: "Next drill",
     detailsBtn: "Details",
-    preListenTip: "Scan the questions and spot key words before playing the audio.",
     viewPassage: "Passage",
     viewQuestions: "Questions",
     viewSplit: "Split",
@@ -1185,9 +1182,6 @@ export function SkillLearningStudio({
                 </Card>
               ) : skill === "listening" ? (
                 <div className="space-y-4">
-                  <div className="rounded-xl border border-border bg-secondary/40 px-3.5 py-2 text-xs text-muted-foreground">
-                    {ui.preListenTip}
-                  </div>
                   {activeDrill.audioUrl && (
                     <div
                       className={`sticky z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur-md ${
