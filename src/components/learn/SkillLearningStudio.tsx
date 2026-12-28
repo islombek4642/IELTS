@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowRight,
   ArrowUpRight,
   BookOpen,
   CheckCircle2,
@@ -11,6 +12,7 @@ import {
   Compass,
   FileBarChart2,
   Headphones,
+  Lock,
   Mic,
   Send,
   Square,
@@ -79,6 +81,49 @@ interface AiLearnEval {
   upgradedPhrases: string[];
 }
 
+const TASK1_STEPS = ["intro", "overview", "body1", "body2"] as const;
+type Task1Step = (typeof TASK1_STEPS)[number];
+
+const TASK1_STEP_GUIDES: Record<
+  Task1Step,
+  { label: Record<"uz" | "ru" | "en", string>; hint: Record<"uz" | "ru" | "en", string> }
+> = {
+  intro: {
+    label: { uz: "1. Intro", ru: "1. Intro", en: "1. Intro" },
+    hint: {
+      uz: "Topshiriq shartini o‘z so‘zlaringiz bilan (paraphrase) 1–2 gapda yozing. Hali raqamlar va trendlarni yozmang.",
+      ru: "Перефразируйте задание своими словами в 1–2 предложениях. Пока не указывайте цифры и тренды.",
+      en: "Paraphrase the task prompt in 1–2 sentences. Do not include specific numbers or trends yet.",
+    },
+  },
+  overview: {
+    label: { uz: "2. Overview", ru: "2. Overview", en: "2. Overview" },
+    hint: {
+      uz: "Grafikdagi eng asosiy umumiy trendlar va katta farqlarni raqamlarsiz 2–3 gapda umumlashtiring.",
+      ru: "Обобщите главные общие тренды и ключевые различия в 2–3 предложениях без точных цифр.",
+      en: "Summarize the main overall trends and key extremes in 2–3 sentences without raw numbers.",
+    },
+  },
+  body1: {
+    label: { uz: "3. Body 1", ru: "3. Body 1", en: "3. Body 1" },
+    hint: {
+      uz: "Ma’lumotlarning birinchi guruhini aniq raqamlar va taqqoslashlar bilan tahlil qiling.",
+      ru: "Опишите первую группу данных с точными цифрами и сравнениями.",
+      en: "Group and report the first set of key features with accurate data and comparisons.",
+    },
+  },
+  body2: {
+    label: { uz: "4. Body 2", ru: "4. Body 2", en: "4. Body 2" },
+    hint: {
+      uz: "Qolgan asosiy ko‘rsatkichlarni mantiqiy guruhlab, aniq raqamlar bilan yakunlang.",
+      ru: "Логически сгруппируйте оставшиеся ключевые показатели с точными цифрами.",
+      en: "Group the remaining key features logically with accurate supporting figures.",
+    },
+  },
+};
+
+const TASK1_STORAGE_KEY = "ielts_task1_progress_v1";
+
 const LABELS = {
   uz: {
     strategyTitle: "Strategiya va tuzoqlar",
@@ -103,6 +148,9 @@ const LABELS = {
     startMic: "Ovoz yozish",
     stopMic: "To‘xtatish",
     micError: "Mikrofonga ruxsat berilmadi yoki brauzer qo‘llab-quvvatlamaydi.",
+    lockedHint: "Oldingi bosqichdan o‘ting",
+    nextStepBtn: "Keyingi bosqichga o‘tish",
+    stepCompleted: "Barcha bosqichlar yakunlandi!",
   },
   ru: {
     strategyTitle: "Стратегия и ловушки",
@@ -127,6 +175,9 @@ const LABELS = {
     startMic: "Запись голоса",
     stopMic: "Остановить",
     micError: "Нет доступа к микрофону или браузер не поддерживается.",
+    lockedHint: "Сначала пройдите предыдущий шаг",
+    nextStepBtn: "Перейти к следующему шагу",
+    stepCompleted: "Все шаги выполнены!",
   },
   en: {
     strategyTitle: "Strategy & common traps",
@@ -151,6 +202,9 @@ const LABELS = {
     startMic: "Record voice",
     stopMic: "Stop recording",
     micError: "Microphone permission denied or unsupported browser.",
+    lockedHint: "Pass the previous step first",
+    nextStepBtn: "Continue to next step",
+    stepCompleted: "All steps completed!",
   },
 } as const;
 
@@ -211,12 +265,53 @@ export function SkillLearningStudio({
   const [prompts, setPrompts] = useState<DbPrompt[]>([]);
   const [activePromptIdx, setActivePromptIdx] = useState(0);
   const [toolkitChunks, setToolkitChunks] = useState<DbToolkitChunk[]>([]);
-  const [task1Step, setTask1Step] = useState<"intro" | "overview" | "body1" | "body2">("intro");
+  const [task1Step, setTask1Step] = useState<Task1Step>("intro");
+  const [task1UnlockedMap, setTask1UnlockedMap] = useState<Record<string, number>>({});
+  const [task1DraftsMap, setTask1DraftsMap] = useState<
+    Record<string, Partial<Record<Task1Step, string>>>
+  >({});
   const [speakingTab, setSpeakingTab] = useState<"practice" | "toolkit">("practice");
   const [submission, setSubmission] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiEval, setAiEval] = useState<AiLearnEval | null>(null);
+
+  const activeTask1Prompt = prompts[activePromptIdx] ?? prompts[0];
+  const task1PromptKey = `${section.slug}:${activeTask1Prompt?.id ?? activePromptIdx}`;
+  const task1UnlockedUpTo = task1UnlockedMap[task1PromptKey] ?? 0;
+
+  useEffect(() => {
+    if (skill !== "writing-task-1") return;
+    try {
+      const raw = window.localStorage.getItem(TASK1_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          unlocked?: Record<string, number>;
+          drafts?: Record<string, Partial<Record<Task1Step, string>>>;
+        };
+        if (parsed.unlocked) setTask1UnlockedMap(parsed.unlocked);
+        if (parsed.drafts) setTask1DraftsMap(parsed.drafts);
+      }
+    } catch {}
+  }, [skill]);
+
+  const persistTask1Progress = (
+    nextUnlocked: Record<string, number>,
+    nextDrafts: Record<string, Partial<Record<Task1Step, string>>>
+  ) => {
+    try {
+      window.localStorage.setItem(
+        TASK1_STORAGE_KEY,
+        JSON.stringify({ unlocked: nextUnlocked, drafts: nextDrafts })
+      );
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (skill !== "writing-task-1") return;
+    const savedDraft = task1DraftsMap[task1PromptKey]?.[task1Step] ?? "";
+    setSubmission(savedDraft);
+  }, [skill, task1PromptKey, task1Step, task1DraftsMap]);
 
   // Speaking Microphone Recording + Live Speech-to-Text
   const [recording, setRecording] = useState(false);
@@ -614,7 +709,21 @@ export function SkillLearningStudio({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Evaluation failed");
-      setAiEval(data.evaluation);
+      const evalResult = data.evaluation as AiLearnEval;
+      setAiEval(evalResult);
+
+      if (skill === "writing-task-1" && evalResult?.passed) {
+        const curIdx = TASK1_STEPS.indexOf(task1Step);
+        const nextUnlockedVal = Math.min(
+          TASK1_STEPS.length - 1,
+          Math.max(task1UnlockedUpTo, curIdx + 1)
+        );
+        if (nextUnlockedVal > task1UnlockedUpTo) {
+          const nextMap = { ...task1UnlockedMap, [task1PromptKey]: nextUnlockedVal };
+          setTask1UnlockedMap(nextMap);
+          persistTask1Progress(nextMap, task1DraftsMap);
+        }
+      }
     } catch (err) {
       setAiError(err instanceof Error ? err.message : "Error");
     } finally {
@@ -877,6 +986,10 @@ export function SkillLearningStudio({
         {/* WRITING TASK 1 LEARNING STUDIO */}
         {skill === "writing-task-1" && (() => {
           const activePrompt = prompts[activePromptIdx] ?? prompts[0];
+          const curStepIdx = TASK1_STEPS.indexOf(task1Step);
+          const nextTask1Step =
+            curStepIdx < TASK1_STEPS.length - 1 ? TASK1_STEPS[curStepIdx + 1] : null;
+
           return (
             <div className="grid gap-4 lg:grid-cols-2">
               <Card>
@@ -893,6 +1006,9 @@ export function SkillLearningStudio({
                             type="button"
                             onClick={() => {
                               setActivePromptIdx(idx);
+                              const nextKey = `${section.slug}:${p.id ?? idx}`;
+                              const nextUnlocked = task1UnlockedMap[nextKey] ?? 0;
+                              setTask1Step(TASK1_STEPS[nextUnlocked] ?? "intro");
                               setAiEval(null);
                             }}
                             className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
@@ -929,23 +1045,45 @@ export function SkillLearningStudio({
                 <CardHeader className="pb-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap gap-1.5">
-                      {(["intro", "overview", "body1", "body2"] as const).map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => {
-                            setTask1Step(st);
-                            setAiEval(null);
-                          }}
-                          className={`rounded-lg px-2.5 py-1 text-xs font-medium capitalize ${
-                            task1Step === st
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-secondary text-muted-foreground hover:text-foreground"
-                          }`}
-                        >
-                          {st}
-                        </button>
-                      ))}
+                      {TASK1_STEPS.map((st, idx) => {
+                        const isCurrent = task1Step === st;
+                        const isPassed = idx < task1UnlockedUpTo;
+                        const isLocked = idx > task1UnlockedUpTo;
+
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            disabled={isLocked}
+                            title={isLocked ? ui.lockedHint : undefined}
+                            onClick={() => {
+                              if (isLocked) return;
+                              setTask1Step(st);
+                              setAiEval(null);
+                            }}
+                            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                              isLocked
+                                ? "cursor-not-allowed border-border bg-secondary/40 text-muted-foreground opacity-55"
+                                : isCurrent
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : isPassed
+                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                                : "border-border bg-card text-foreground hover:bg-secondary"
+                            }`}
+                          >
+                            {isPassed ? (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            ) : isLocked ? (
+                              <Lock className="h-3 w-3 opacity-70" />
+                            ) : (
+                              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary-foreground/20 text-[10px] font-semibold">
+                                {idx + 1}
+                              </span>
+                            )}
+                            <span>{TASK1_STEP_GUIDES[st].label[locale]}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                     <Badge variant="secondary">
                       {wordCount} {ui.words}
@@ -953,13 +1091,46 @@ export function SkillLearningStudio({
                   </div>
                 </CardHeader>
                 <CardContent className="flex flex-1 flex-col gap-3">
+                  <div className="rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                    {TASK1_STEP_GUIDES[task1Step].hint[locale]}
+                  </div>
                   <textarea
                     value={submission}
-                    onChange={(e) => setSubmission(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSubmission(val);
+                      const nextDrafts = {
+                        ...task1DraftsMap,
+                        [task1PromptKey]: {
+                          ...(task1DraftsMap[task1PromptKey] ?? {}),
+                          [task1Step]: val,
+                        },
+                      };
+                      setTask1DraftsMap(nextDrafts);
+                      persistTask1Progress(task1UnlockedMap, nextDrafts);
+                    }}
                     placeholder={ui.writePlaceholder}
                     className="min-h-[200px] flex-1 w-full resize-y rounded-xl border border-border bg-background p-3.5 text-sm leading-relaxed outline-none focus:border-foreground/40"
                   />
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {aiEval?.passed && nextTask1Step ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setTask1Step(nextTask1Step);
+                          setAiEval(null);
+                        }}
+                      >
+                        {ui.nextStepBtn} ({TASK1_STEP_GUIDES[nextTask1Step].label[locale]})
+                        <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                      </Button>
+                    ) : aiEval?.passed && !nextTask1Step ? (
+                      <Badge variant="success">{ui.stepCompleted}</Badge>
+                    ) : (
+                      <span />
+                    )}
                     <Button
                       onClick={() =>
                         void handleAiSubmit(activePrompt?.promptText ?? sectionTitle)
