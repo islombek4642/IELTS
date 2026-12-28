@@ -55,6 +55,7 @@ Step-specific pass criteria for "${step}":
 - "intro": Must paraphrase the task prompt in 1–2 sentences (do NOT copy the prompt word-for-word, do NOT include specific numbers/data/trends yet). Set passed=true only if it is an accurate, sufficiently paraphrased introduction.
 - "overview": Must summarize the main overall trends, extremes (highest/lowest), or major stages WITHOUT specific raw numbers or percentages. Set passed=true only if it gives a clear big-picture overview.
 - "body1" / "body2": Must group key features logically and support comparisons with accurate data from the task. Set passed=true if accurate, coherent, and well-grouped.
+- "full": Must be a complete, cohesive Task 1 report (ideally 150+ words) combining intro, overview, and body paragraphs with accurate data and comparisons. Evaluate overall Task Achievement, Coherence & Cohesion, Lexical Resource, and Grammar. Set passed=true if Band >= 6.0 and at least ~140+ words.
 Respond in "${locale}" (uz = Latin Uzbek, ru = Russian, en = English).`;
 
   try {

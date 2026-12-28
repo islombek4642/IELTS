@@ -101,13 +101,24 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("exam-focus-change", sync);
   }, []);
 
+  const FOCUS_ALLOWED_ROUTES = [
+    "/mock/",
+    "/listening/",
+    "/reading/",
+    "/writing/",
+    "/speaking/",
+  ];
+  const isFocusEligible = FOCUS_ALLOWED_ROUTES.some((r) => pathname.startsWith(r));
+
   React.useEffect(() => {
-    if (!pathname.startsWith("/mock/")) {
+    if (!isFocusEligible) {
       document.documentElement.dataset.examFocus = "false";
     }
-  }, [pathname]);
+  }, [isFocusEligible]);
 
-  const isExamFocus = examFocus && pathname.startsWith("/mock/");
+  const isMockFocus = examFocus && pathname.startsWith("/mock/");
+  const isLearnFocus = examFocus && isFocusEligible && !pathname.startsWith("/mock/");
+  const hideChrome = isMockFocus || isLearnFocus;
 
   const showRail = APP_RAIL_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`)
@@ -115,18 +126,20 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
-      {!isExamFocus && <AppHeader />}
+      {!hideChrome && <AppHeader />}
       <div
         className={
-          isExamFocus
+          isMockFocus
             ? "flex-1 w-full flex flex-col"
+            : isLearnFocus
+            ? "flex-1 mx-auto w-full max-w-7xl px-4 py-3 sm:px-6 flex flex-col pb-20 md:pb-6"
             : "flex-1 mx-auto w-full max-w-6xl px-4 py-4 sm:px-6 sm:py-6 flex gap-6 pb-24 md:pb-10"
         }
       >
-        {!isExamFocus && showRail && <FloatingLeftRail />}
+        {!hideChrome && showRail && <FloatingLeftRail />}
         <div className="flex-1 min-w-0 flex flex-col">{children}</div>
       </div>
-      {!isExamFocus && <MobileBottomNav />}
+      {!hideChrome && <MobileBottomNav />}
     </div>
   );
 }

@@ -4,16 +4,23 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   BookOpen,
   CheckCircle2,
   ChevronDown,
+  Clock,
   Compass,
   FileBarChart2,
   Headphones,
+  Layers,
   Lock,
+  Maximize2,
+  MessageSquarePlus,
   Mic,
+  Minimize2,
+  RotateCcw,
   Send,
   Square,
   Target,
@@ -81,7 +88,7 @@ interface AiLearnEval {
   upgradedPhrases: string[];
 }
 
-const TASK1_STEPS = ["intro", "overview", "body1", "body2"] as const;
+const TASK1_STEPS = ["intro", "overview", "body1", "body2", "full"] as const;
 type Task1Step = (typeof TASK1_STEPS)[number];
 
 const TASK1_STEP_GUIDES: Record<
@@ -120,9 +127,51 @@ const TASK1_STEP_GUIDES: Record<
       en: "Group the remaining key features logically with accurate supporting figures.",
     },
   },
+  full: {
+    label: { uz: "5. Full", ru: "5. Full", en: "5. Full" },
+    hint: {
+      uz: "Barcha 4 qismni birlashtiring (kamida 150 so‘z) va yaxlit Task 1 hisoboti sifatida yakuniy baho oling.",
+      ru: "Объедините все 4 части (минимум 150 слов) и получите итоговую оценку за весь отчёт.",
+      en: "Combine all 4 parts (150+ words) and submit for a full Task 1 evaluation.",
+    },
+  },
+};
+
+const TASK1_TOOLKIT: Record<string, string[]> = {
+  intro: [
+    "The chart illustrates...",
+    "The graph compares...",
+    "The table provides information about...",
+    "The diagram depicts the process of...",
+  ],
+  overview: [
+    "Overall, it is clear that...",
+    "In general, the most noticeable trend is...",
+    "Looking at the overall picture, ... experienced an upward trend.",
+    "Overall, while X increased significantly, Y declined.",
+  ],
+  body1: [
+    "In terms of..., the figure stood at...",
+    "Starting at..., it rose sharply to...",
+    "By contrast, ... accounted for only...",
+    "Between ... and ..., there was a steady growth in...",
+  ],
+  body2: [
+    "Turning to..., a similar pattern was observed.",
+    "Meanwhile, ... remained relatively stable at...",
+    "Compared with..., ... was roughly twice as high.",
+    "Finally, in the final stage, ...",
+  ],
+  full: [
+    "Overall, ...",
+    "In comparison, ...",
+    "Over the given period, ...",
+    "Subsequently, ...",
+  ],
 };
 
 const TASK1_STORAGE_KEY = "ielts_task1_progress_v1";
+const COMPLETED_DRILLS_KEY = "ielts_completed_drills_v1";
 
 const LABELS = {
   uz: {
@@ -151,6 +200,21 @@ const LABELS = {
     lockedHint: "Oldingi bosqichdan o‘ting",
     nextStepBtn: "Keyingi bosqichga o‘tish",
     stepCompleted: "Barcha bosqichlar yakunlandi!",
+    startFocus: "Fokus rejimi",
+    exitFocus: "Chiqish",
+    nextDrill: "Keyingi mashq",
+    detailsBtn: "Tafsilotlar",
+    preListenTip: "Audio boshlashdan oldin savollarni ko‘zdan kechirib, kalit so‘zlarni aniqlab oling.",
+    viewPassage: "Matn",
+    viewQuestions: "Savollar",
+    viewSplit: "Ikkalasi",
+    prepTimer: "1:00 Tayyorlanish",
+    speakTimer: "2:00 Gapirish",
+    replyFollowUp: "Shu savolga javob berish",
+    assembleBtn: "Qismlarni birlashtirish",
+    toolkitHelper: "Foydali iboralar",
+    minWordsHint: "Tavsiya: kamida 150 so‘z",
+    yourRecording: "Yozilgan ovozingiz",
   },
   ru: {
     strategyTitle: "Стратегия и ловушки",
@@ -178,6 +242,21 @@ const LABELS = {
     lockedHint: "Сначала пройдите предыдущий шаг",
     nextStepBtn: "Перейти к следующему шагу",
     stepCompleted: "Все шаги выполнены!",
+    startFocus: "Режим фокуса",
+    exitFocus: "Выйти",
+    nextDrill: "Следующее задание",
+    detailsBtn: "Подробнее",
+    preListenTip: "Перед запуском аудио просмотрите вопросы и выделите ключевые слова.",
+    viewPassage: "Текст",
+    viewQuestions: "Вопросы",
+    viewSplit: "Оба",
+    prepTimer: "1:00 Подготовка",
+    speakTimer: "2:00 Ответ",
+    replyFollowUp: "Ответить на этот вопрос",
+    assembleBtn: "Собрать части",
+    toolkitHelper: "Полезные фразы",
+    minWordsHint: "Цель: минимум 150 слов",
+    yourRecording: "Ваша запись",
   },
   en: {
     strategyTitle: "Strategy & common traps",
@@ -205,6 +284,21 @@ const LABELS = {
     lockedHint: "Pass the previous step first",
     nextStepBtn: "Continue to next step",
     stepCompleted: "All steps completed!",
+    startFocus: "Focus mode",
+    exitFocus: "Exit",
+    nextDrill: "Next drill",
+    detailsBtn: "Details",
+    preListenTip: "Scan the questions and spot key words before playing the audio.",
+    viewPassage: "Passage",
+    viewQuestions: "Questions",
+    viewSplit: "Split",
+    prepTimer: "1:00 Prep",
+    speakTimer: "2:00 Speak",
+    replyFollowUp: "Answer this question",
+    assembleBtn: "Assemble parts",
+    toolkitHelper: "Useful phrases",
+    minWordsHint: "Target: 150+ words",
+    yourRecording: "Your recording",
   },
 } as const;
 
@@ -259,7 +353,31 @@ export function SkillLearningStudio({
   const [selectedDrag, setSelectedDrag] = useState<{ value: string; label: string } | null>(null);
   const [checkingDrill, setCheckingDrill] = useState(false);
   const [drillResult, setDrillResult] = useState<DrillCheckResult | null>(null);
+  const [showDrillDetails, setShowDrillDetails] = useState(false);
+  const [completedDrills, setCompletedDrills] = useState<Record<string, boolean>>({});
+  const [readingView, setReadingView] = useState<"split" | "passage" | "questions">("split");
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const drillContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Practice Focus Mode
+  const [focusMode, setFocusMode] = useState(false);
+  const toggleFocusMode = (next: boolean) => {
+    setFocusMode(next);
+    document.documentElement.dataset.examFocus = next ? "true" : "false";
+    window.dispatchEvent(new CustomEvent("exam-focus-change", { detail: next }));
+  };
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(COMPLETED_DRILLS_KEY);
+      if (raw) setCompletedDrills(JSON.parse(raw));
+    } catch {}
+    return () => {
+      document.documentElement.dataset.examFocus = "false";
+      window.dispatchEvent(new CustomEvent("exam-focus-change", { detail: false }));
+    };
+  }, []);
 
   // Task 1 & Speaking DB state
   const [prompts, setPrompts] = useState<DbPrompt[]>([]);
@@ -270,11 +388,23 @@ export function SkillLearningStudio({
   const [task1DraftsMap, setTask1DraftsMap] = useState<
     Record<string, Partial<Record<Task1Step, string>>>
   >({});
+  const [showTask1Toolkit, setShowTask1Toolkit] = useState(false);
   const [speakingTab, setSpeakingTab] = useState<"practice" | "toolkit">("practice");
+  const [activeFollowUp, setActiveFollowUp] = useState<string | null>(null);
+  const [part2Phase, setPart2Phase] = useState<"idle" | "prep" | "speak">("idle");
+  const [part2Left, setPart2Left] = useState(0);
   const [submission, setSubmission] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiEval, setAiEval] = useState<AiLearnEval | null>(null);
+
+  useEffect(() => {
+    if (part2Phase === "idle" || part2Left <= 0) return;
+    const id = window.setInterval(() => {
+      setPart2Left((s) => (s > 1 ? s - 1 : 0));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [part2Phase, part2Left]);
 
   const activeTask1Prompt = prompts[activePromptIdx] ?? prompts[0];
   const task1PromptKey = `${section.slug}:${activeTask1Prompt?.id ?? activePromptIdx}`;
@@ -682,7 +812,15 @@ export function SkillLearningStudio({
         body: JSON.stringify({ drillId: activeDrill.id, answers }),
       });
       const data = await res.json();
-      if (res.ok) setDrillResult(data);
+      if (res.ok) {
+        setDrillResult(data);
+        setShowDrillDetails(false);
+        const nextDone = { ...completedDrills, [activeDrill.id]: true };
+        setCompletedDrills(nextDone);
+        try {
+          window.localStorage.setItem(COMPLETED_DRILLS_KEY, JSON.stringify(nextDone));
+        } catch {}
+      }
     } finally {
       setCheckingDrill(false);
     }
@@ -733,39 +871,91 @@ export function SkillLearningStudio({
 
   return (
     <AppShell>
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <Breadcrumbs
-              items={[
-                { label: t.nav.dashboard, href: "/dashboard" },
-                ...skillMeta.extraCrumbs,
-                { label: skillMeta.title, href: skillMeta.href },
-                { label: sectionTitle },
-              ]}
-            />
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary">
-                {skillMeta.icon}
+      <div className="space-y-4">
+        {focusMode ? (
+          <div className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card/95 px-3.5 py-2.5 shadow-sm backdrop-blur-md">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => toggleFocusMode(false)}
+              >
+                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+                {ui.exitFocus}
+              </Button>
+              <span className="truncate text-sm font-medium">
+                {sectionTitle}
+                {(skill === "listening" || skill === "reading") && activeDrill
+                  ? ` — #${activeDrillIdx + 1}`
+                  : ""}
               </span>
-              <div>
-                <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">
-                  {sectionTitle}
-                </h1>
-                <p className="mt-0.5 text-sm text-muted-foreground">{sectionDesc}</p>
-              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {(skill === "listening" || skill === "reading") && activeDrill && (
+                <Button
+                  size="sm"
+                  onClick={() => void handleDrillCheck()}
+                  disabled={checkingDrill}
+                >
+                  {checkingDrill ? ui.checking : ui.checkBtn}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => toggleFocusMode(false)}
+                aria-label={ui.exitFocus}
+              >
+                <Minimize2 className="h-4 w-4" />
+              </Button>
             </div>
           </div>
+        ) : (
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <Breadcrumbs
+                items={[
+                  { label: t.nav.dashboard, href: "/dashboard" },
+                  ...skillMeta.extraCrumbs,
+                  { label: skillMeta.title, href: skillMeta.href },
+                  { label: sectionTitle },
+                ]}
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-secondary">
+                  {skillMeta.icon}
+                </span>
+                <div>
+                  <h1 className="text-2xl font-medium tracking-tight sm:text-3xl">
+                    {sectionTitle}
+                  </h1>
+                  <p className="mt-0.5 text-sm text-muted-foreground">{sectionDesc}</p>
+                </div>
+              </div>
+            </div>
 
-          {(skill === "listening" || skill === "reading") && (
-            <Button asChild variant="outline" size="sm">
-              <Link href={skill === "listening" ? "/mock/listening" : "/mock/reading"}>
-                {ui.fullMockBtn}
-                <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          )}
-        </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => toggleFocusMode(true)}
+              >
+                <Maximize2 className="mr-1.5 h-3.5 w-3.5" />
+                {ui.startFocus}
+              </Button>
+              {(skill === "listening" || skill === "reading") && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={skill === "listening" ? "/mock/listening" : "/mock/reading"}>
+                    {ui.fullMockBtn}
+                    <ArrowUpRight className="ml-1.5 h-3.5 w-3.5" />
+                  </Link>
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* LISTENING & READING: STRATEGY + REAL HTML DRILLS FROM POSTGRESQL */}
         {(skill === "listening" || skill === "reading") && (() => {
@@ -776,44 +966,46 @@ export function SkillLearningStudio({
 
           return (
             <div className="space-y-4">
-              {/* Collapsible Strategy & Traps */}
-              <div className="rounded-2xl border border-border bg-card">
-                <button
-                  type="button"
-                  onClick={() => setShowStrategy((v) => !v)}
-                  className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium"
-                >
-                  <span className="flex items-center gap-2">
-                    <Compass className="h-4 w-4 text-primary" />
-                    {ui.strategyTitle}
-                  </span>
-                  <ChevronDown
-                    className={`h-4 w-4 text-muted-foreground transition-transform ${
-                      showStrategy ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                {showStrategy && (
-                  <div className="grid gap-4 border-t border-border p-4 md:grid-cols-2">
-                    <ol className="list-decimal space-y-1.5 pl-5 text-xs text-muted-foreground leading-relaxed">
-                      {guide.strategySteps.map((s, idx) => (
-                        <li key={idx}>{pickLocalized(s, locale)}</li>
-                      ))}
-                    </ol>
-                    <div className="space-y-1.5">
-                      <p className="flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">
-                        <AlertTriangle className="h-3.5 w-3.5" />
-                        {ui.trapsTitle}
-                      </p>
-                      <ul className="list-disc space-y-1.5 pl-5 text-xs text-muted-foreground leading-relaxed">
-                        {guide.commonTraps.map((trap, idx) => (
-                          <li key={idx}>{pickLocalized(trap, locale)}</li>
+              {/* Collapsible Strategy & Traps (hidden in focusMode to maximize workspace) */}
+              {!focusMode && (
+                <div className="rounded-2xl border border-border bg-card">
+                  <button
+                    type="button"
+                    onClick={() => setShowStrategy((v) => !v)}
+                    className="flex w-full items-center justify-between px-4 py-3 text-left text-sm font-medium"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Compass className="h-4 w-4 text-primary" />
+                      {ui.strategyTitle}
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 text-muted-foreground transition-transform ${
+                        showStrategy ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {showStrategy && (
+                    <div className="grid gap-4 border-t border-border p-4 md:grid-cols-2">
+                      <ol className="list-decimal space-y-1.5 pl-5 text-xs text-muted-foreground leading-relaxed">
+                        {guide.strategySteps.map((s, idx) => (
+                          <li key={idx}>{pickLocalized(s, locale)}</li>
                         ))}
-                      </ul>
+                      </ol>
+                      <div className="space-y-1.5">
+                        <p className="flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          {ui.trapsTitle}
+                        </p>
+                        <ul className="list-disc space-y-1.5 pl-5 text-xs text-muted-foreground leading-relaxed">
+                          {guide.commonTraps.map((trap, idx) => (
+                            <li key={idx}>{pickLocalized(trap, locale)}</li>
+                          ))}
+                        </ul>
+                      </div>
                     </div>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
 
               {/* Drill Selector */}
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -821,27 +1013,34 @@ export function SkillLearningStudio({
                   <span className="mr-1 text-xs font-medium text-muted-foreground">
                     {ui.realDrillsTitle}:
                   </span>
-                  {drills.map((d, idx) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => {
-                        setActiveDrillIdx(idx);
-                        setAnswers({});
-                        setDrillResult(null);
-                      }}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
-                        activeDrillIdx === idx
-                          ? "bg-primary text-primary-foreground"
-                          : "border border-border bg-card text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      #{idx + 1}
-                    </button>
-                  ))}
+                  {drills.map((d, idx) => {
+                    const isDone = Boolean(completedDrills[d.id]);
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveDrillIdx(idx);
+                          setAnswers({});
+                          setDrillResult(null);
+                          setShowDrillDetails(false);
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
+                          activeDrillIdx === idx
+                            ? "bg-primary text-primary-foreground"
+                            : isDone
+                            ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                            : "border border-border bg-card text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {isDone && <CheckCircle2 className="h-3 w-3" />}
+                        #{idx + 1}
+                      </button>
+                    );
+                  })}
                 </div>
 
-                {activeDrill && (
+                {!focusMode && activeDrill && (
                   <Button
                     size="sm"
                     onClick={() => void handleDrillCheck()}
@@ -854,55 +1053,89 @@ export function SkillLearningStudio({
 
               {drillResult && (
                 <Card>
-                  <CardHeader className="pb-2">
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="text-base">
-                        {ui.resultLabel}: {drillResult.correctCount} / {drillResult.totalCount}
-                      </CardTitle>
-                      <Badge
-                        variant={
-                          drillResult.correctCount === drillResult.totalCount
-                            ? "success"
-                            : "secondary"
-                        }
-                      >
-                        {Math.round(
-                          (drillResult.correctCount / Math.max(1, drillResult.totalCount)) * 100
+                  <CardHeader className="py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <CardTitle className="text-base">
+                          {ui.resultLabel}: {drillResult.correctCount} / {drillResult.totalCount}
+                        </CardTitle>
+                        <Badge
+                          variant={
+                            drillResult.correctCount === drillResult.totalCount
+                              ? "success"
+                              : "secondary"
+                          }
+                        >
+                          {Math.round(
+                            (drillResult.correctCount / Math.max(1, drillResult.totalCount)) * 100
+                          )}
+                          %
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setShowDrillDetails((v) => !v)}
+                        >
+                          {ui.detailsBtn}
+                          <ChevronDown
+                            className={`ml-1 h-3.5 w-3.5 transition-transform ${
+                              showDrillDetails ? "rotate-180" : ""
+                            }`}
+                          />
+                        </Button>
+                        {activeDrillIdx < drills.length - 1 && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              setActiveDrillIdx((i) => i + 1);
+                              setAnswers({});
+                              setDrillResult(null);
+                              setShowDrillDetails(false);
+                            }}
+                          >
+                            {ui.nextDrill} (#{activeDrillIdx + 2})
+                            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                          </Button>
                         )}
-                        %
-                      </Badge>
+                      </div>
                     </div>
                   </CardHeader>
-                  <CardContent>
-                    <div className="max-h-56 overflow-auto rounded-xl border border-border">
-                      <table className="w-full text-left text-xs">
-                        <thead className="bg-secondary text-muted-foreground">
-                          <tr>
-                            <th className="px-3 py-1.5">#</th>
-                            <th className="px-3 py-1.5">{ui.yourAns}</th>
-                            <th className="px-3 py-1.5">{ui.correctAns}</th>
-                            <th className="px-3 py-1.5 text-right">Status</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border">
-                          {drillResult.breakdown.map((row) => (
-                            <tr key={row.key}>
-                              <td className="px-3 py-1.5 font-mono">{row.questionNumber}</td>
-                              <td className="px-3 py-1.5">{row.userAnswer || "—"}</td>
-                              <td className="px-3 py-1.5 font-medium">{row.expected}</td>
-                              <td className="px-3 py-1.5 text-right">
-                                {row.isCorrect ? (
-                                  <CheckCircle2 className="inline h-3.5 w-3.5 text-emerald-500" />
-                                ) : (
-                                  <XCircle className="inline h-3.5 w-3.5 text-destructive" />
-                                )}
-                              </td>
+                  {showDrillDetails && (
+                    <CardContent className="pt-0">
+                      <div className="max-h-56 overflow-auto rounded-xl border border-border">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-secondary text-muted-foreground">
+                            <tr>
+                              <th className="px-3 py-1.5">#</th>
+                              <th className="px-3 py-1.5">{ui.yourAns}</th>
+                              <th className="px-3 py-1.5">{ui.correctAns}</th>
+                              <th className="px-3 py-1.5 text-right">Status</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </CardContent>
+                          </thead>
+                          <tbody className="divide-y divide-border">
+                            {drillResult.breakdown.map((row) => (
+                              <tr key={row.key}>
+                                <td className="px-3 py-1.5 font-mono">{row.questionNumber}</td>
+                                <td className="px-3 py-1.5">{row.userAnswer || "—"}</td>
+                                <td className="px-3 py-1.5 font-medium">{row.expected}</td>
+                                <td className="px-3 py-1.5 text-right">
+                                  {row.isCorrect ? (
+                                    <CheckCircle2 className="inline h-3.5 w-3.5 text-emerald-500" />
+                                  ) : (
+                                    <XCircle className="inline h-3.5 w-3.5 text-destructive" />
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </CardContent>
+                  )}
                 </Card>
               )}
 
@@ -916,17 +1149,80 @@ export function SkillLearningStudio({
                 </Card>
               ) : skill === "listening" ? (
                 <div className="space-y-4">
+                  <div className="rounded-xl border border-border bg-secondary/40 px-3.5 py-2 text-xs text-muted-foreground">
+                    {ui.preListenTip}
+                  </div>
                   {activeDrill.audioUrl && (
-                    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
+                    <div
+                      className={`sticky z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card/95 p-3 shadow-sm backdrop-blur-md ${
+                        focusMode ? "top-[64px]" : "top-[62px]"
+                      }`}
+                    >
                       <Volume2 className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <audio controls src={activeDrill.audioUrl} className="h-9 w-full" />
+                      <audio
+                        ref={audioRef}
+                        controls
+                        src={activeDrill.audioUrl}
+                        onLoadedMetadata={() => {
+                          if (audioRef.current) audioRef.current.playbackRate = playbackRate;
+                        }}
+                        className="h-9 min-w-[200px] flex-1"
+                      />
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 px-2 text-xs"
+                          onClick={() => {
+                            if (audioRef.current) {
+                              audioRef.current.currentTime = Math.max(
+                                0,
+                                audioRef.current.currentTime - 5
+                              );
+                            }
+                          }}
+                        >
+                          -5s
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 px-2 text-xs"
+                          onClick={() => {
+                            if (audioRef.current) {
+                              audioRef.current.currentTime += 5;
+                            }
+                          }}
+                        >
+                          +5s
+                        </Button>
+                        {[0.85, 1, 1.15].map((rate) => (
+                          <button
+                            key={rate}
+                            type="button"
+                            onClick={() => {
+                              setPlaybackRate(rate);
+                              if (audioRef.current) audioRef.current.playbackRate = rate;
+                            }}
+                            className={`h-8 rounded-lg px-2 text-xs font-medium ${
+                              playbackRate === rate
+                                ? "bg-primary text-primary-foreground"
+                                : "border border-border bg-background text-muted-foreground"
+                            }`}
+                          >
+                            {rate}x
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
                   <Card>
                     <CardHeader className="pb-2">
                       <CardTitle className="text-base">{activeDrill.title}</CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="space-y-4">
                       <div
                         ref={drillContainerRef}
                         onInput={handleDrillInput}
@@ -938,45 +1234,109 @@ export function SkillLearningStudio({
                         className="mock-html-content"
                         dangerouslySetInnerHTML={{ __html: activeDrill.questionsHtml }}
                       />
+                      <div className="flex justify-end border-t border-border pt-3">
+                        <Button
+                          size="sm"
+                          onClick={() => void handleDrillCheck()}
+                          disabled={checkingDrill}
+                        >
+                          {checkingDrill ? ui.checking : ui.checkBtn}
+                        </Button>
+                      </div>
                     </CardContent>
                   </Card>
                 </div>
               ) : (
-                <div
-                  ref={drillContainerRef}
-                  onInput={handleDrillInput}
-                  onChange={handleDrillInput}
-                  onDragStart={handleDrillDragStart}
-                  onDragOver={handleDrillDragOver}
-                  onDrop={handleDrillDrop}
-                  onClick={handleDrillClick}
-                  className="grid gap-3 lg:grid-cols-[1fr_1.15fr] lg:gap-4"
-                >
-                  <Card className="min-w-0 h-[38dvh] overflow-y-auto lg:h-[68vh]">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-base">
-                        {ui.passageHeading} — {activeDrill.title}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="min-w-0">
-                      <div
-                        className="mock-html-content"
-                        dangerouslySetInnerHTML={{ __html: activeDrill.passageHtml ?? "" }}
-                      />
-                    </CardContent>
-                  </Card>
+                <div className="space-y-3">
+                  {/* Mobile Reading View Switcher */}
+                  <div className="flex items-center gap-1.5 lg:hidden">
+                    {(
+                      [
+                        { id: "split", label: ui.viewSplit },
+                        { id: "passage", label: ui.viewPassage },
+                        { id: "questions", label: ui.viewQuestions },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setReadingView(tab.id)}
+                        className={`flex-1 rounded-xl py-1.5 text-xs font-medium ${
+                          readingView === tab.id
+                            ? "bg-primary text-primary-foreground"
+                            : "border border-border bg-card text-muted-foreground"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
 
-                  <Card className="min-w-0 h-[44dvh] overflow-y-auto lg:h-[68vh]">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-base">{ui.questionsHeading}</CardTitle>
-                    </CardHeader>
-                    <CardContent className="min-w-0">
-                      <div
-                        className="mock-html-content"
-                        dangerouslySetInnerHTML={{ __html: activeDrill.questionsHtml }}
-                      />
-                    </CardContent>
-                  </Card>
+                  <div
+                    ref={drillContainerRef}
+                    onInput={handleDrillInput}
+                    onChange={handleDrillInput}
+                    onDragStart={handleDrillDragStart}
+                    onDragOver={handleDrillDragOver}
+                    onDrop={handleDrillDrop}
+                    onClick={handleDrillClick}
+                    className="grid gap-3 lg:grid-cols-[1fr_1.15fr] lg:gap-4"
+                  >
+                    <Card
+                      className={`min-w-0 overflow-y-auto ${
+                        readingView === "questions" ? "hidden lg:block" : ""
+                      } ${
+                        readingView === "passage"
+                          ? "h-[68dvh]"
+                          : focusMode
+                          ? "h-[40dvh] lg:h-[calc(100dvh-165px)]"
+                          : "h-[38dvh] lg:h-[68vh]"
+                      }`}
+                    >
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-base">
+                          {ui.passageHeading} — {activeDrill.title}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="min-w-0">
+                        <div
+                          className="mock-html-content"
+                          dangerouslySetInnerHTML={{ __html: activeDrill.passageHtml ?? "" }}
+                        />
+                      </CardContent>
+                    </Card>
+
+                    <Card
+                      className={`min-w-0 overflow-y-auto ${
+                        readingView === "passage" ? "hidden lg:block" : ""
+                      } ${
+                        readingView === "questions"
+                          ? "h-[68dvh]"
+                          : focusMode
+                          ? "h-[44dvh] lg:h-[calc(100dvh-165px)]"
+                          : "h-[44dvh] lg:h-[68vh]"
+                      }`}
+                    >
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-base">{ui.questionsHeading}</CardTitle>
+                      </CardHeader>
+                      <CardContent className="min-w-0 space-y-4">
+                        <div
+                          className="mock-html-content"
+                          dangerouslySetInnerHTML={{ __html: activeDrill.questionsHtml }}
+                        />
+                        <div className="flex justify-end border-t border-border pt-3">
+                          <Button
+                            size="sm"
+                            onClick={() => void handleDrillCheck()}
+                            disabled={checkingDrill}
+                          >
+                            {checkingDrill ? ui.checking : ui.checkBtn}
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
                 </div>
               )}
             </div>
@@ -1091,9 +1451,75 @@ export function SkillLearningStudio({
                   </div>
                 </CardHeader>
                 <CardContent className="flex flex-1 flex-col gap-3">
-                  <div className="rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
-                    {TASK1_STEP_GUIDES[task1Step].hint[locale]}
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                    <span>{TASK1_STEP_GUIDES[task1Step].hint[locale]}</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowTask1Toolkit((v) => !v)}
+                      className="inline-flex shrink-0 items-center gap-1 font-medium text-foreground underline-offset-2 hover:underline"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" />
+                      {ui.toolkitHelper}
+                    </button>
                   </div>
+                  {showTask1Toolkit && (
+                    <div className="flex flex-wrap gap-1.5 rounded-xl border border-border bg-card p-2.5">
+                      {(TASK1_TOOLKIT[task1Step] ?? []).map((phrase) => (
+                        <button
+                          key={phrase}
+                          type="button"
+                          onClick={() => {
+                            const nextVal = submission
+                              ? `${submission.trimEnd()} ${phrase}`
+                              : phrase;
+                            setSubmission(nextVal);
+                            const nextDrafts = {
+                              ...task1DraftsMap,
+                              [task1PromptKey]: {
+                                ...(task1DraftsMap[task1PromptKey] ?? {}),
+                                [task1Step]: nextVal,
+                              },
+                            };
+                            setTask1DraftsMap(nextDrafts);
+                            persistTask1Progress(task1UnlockedMap, nextDrafts);
+                          }}
+                          className="rounded-lg border border-border bg-secondary/50 px-2.5 py-1 text-xs hover:bg-secondary"
+                        >
+                          + {phrase}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {task1Step === "full" && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const drafts = task1DraftsMap[task1PromptKey] ?? {};
+                          const assembled = (["intro", "overview", "body1", "body2"] as const)
+                            .map((s) => (drafts[s] ?? "").trim())
+                            .filter(Boolean)
+                            .join("\n\n");
+                          if (!assembled) return;
+                          setSubmission(assembled);
+                          const nextDrafts = {
+                            ...task1DraftsMap,
+                            [task1PromptKey]: { ...drafts, full: assembled },
+                          };
+                          setTask1DraftsMap(nextDrafts);
+                          persistTask1Progress(task1UnlockedMap, nextDrafts);
+                        }}
+                      >
+                        <Layers className="mr-1.5 h-3.5 w-3.5" />
+                        {ui.assembleBtn}
+                      </Button>
+                      <Badge variant={wordCount >= 150 ? "success" : "secondary"}>
+                        {ui.minWordsHint} ({wordCount}/150)
+                      </Badge>
+                    </div>
+                  )}
                   <textarea
                     value={submission}
                     onChange={(e) => {
@@ -1127,7 +1553,28 @@ export function SkillLearningStudio({
                         <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                       </Button>
                     ) : aiEval?.passed && !nextTask1Step ? (
-                      <Badge variant="success">{ui.stepCompleted}</Badge>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="success">{ui.stepCompleted}</Badge>
+                        {activePromptIdx < prompts.length - 1 && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              const nextIdx = activePromptIdx + 1;
+                              setActivePromptIdx(nextIdx);
+                              const nextP = prompts[nextIdx];
+                              const nextKey = `${section.slug}:${nextP?.id ?? nextIdx}`;
+                              const nextUnlocked = task1UnlockedMap[nextKey] ?? 0;
+                              setTask1Step(TASK1_STEPS[nextUnlocked] ?? "intro");
+                              setAiEval(null);
+                            }}
+                          >
+                            {ui.nextDrill} (#{activePromptIdx + 2})
+                            <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                          </Button>
+                        )}
+                      </div>
                     ) : (
                       <span />
                     )}
@@ -1221,6 +1668,9 @@ export function SkillLearningStudio({
                                 type="button"
                                 onClick={() => {
                                   setActivePromptIdx(idx);
+                                  setActiveFollowUp(null);
+                                  setPart2Phase("idle");
+                                  setPart2Left(0);
                                   setSubmission("");
                                   setRecordedAudioUrl(null);
                                   setAiEval(null);
@@ -1241,8 +1691,60 @@ export function SkillLearningStudio({
                     </CardHeader>
                     <CardContent className="space-y-4">
                       <div className="rounded-xl border border-border bg-secondary/40 p-4 text-sm font-medium leading-relaxed">
-                        {card.question}
+                        {activeFollowUp ?? card.question}
                       </div>
+                      {section.slug === "part-2" && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
+                          <div className="flex items-center gap-2 text-xs font-medium">
+                            <Clock className="h-4 w-4 text-primary" />
+                            <span>
+                              {part2Phase === "idle"
+                                ? "00:00"
+                                : `${String(Math.floor(part2Left / 60)).padStart(2, "0")}:${String(
+                                    part2Left % 60
+                                  ).padStart(2, "0")}`}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={part2Phase === "prep" ? "default" : "outline"}
+                              onClick={() => {
+                                setPart2Phase("prep");
+                                setPart2Left(60);
+                              }}
+                            >
+                              {ui.prepTimer}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={part2Phase === "speak" ? "default" : "outline"}
+                              onClick={() => {
+                                setPart2Phase("speak");
+                                setPart2Left(120);
+                              }}
+                            >
+                              {ui.speakTimer}
+                            </Button>
+                            {part2Phase !== "idle" && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setPart2Phase("idle");
+                                  setPart2Left(0);
+                                }}
+                                aria-label="Reset timer"
+                              >
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      )}
                       <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-muted-foreground">
                         {card.tips.map((tip, i) => (
                           <li key={i}>{pickLocalized(tip, locale)}</li>
@@ -1259,36 +1761,30 @@ export function SkillLearningStudio({
                       </Badge>
                     </CardHeader>
                     <CardContent className="flex flex-1 flex-col gap-3">
-                      <textarea
-                        value={submission}
-                        onChange={(e) => setSubmission(e.target.value)}
-                        placeholder={ui.writePlaceholder}
-                        className="min-h-[200px] flex-1 w-full resize-y rounded-xl border border-border bg-background p-3.5 text-sm leading-relaxed outline-none focus:border-foreground/40"
-                      />
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={recording ? "destructive" : "outline"}
-                            onClick={recording ? stopRecording : () => void startRecording()}
-                          >
-                            {recording ? (
-                              <>
-                                <Square className="mr-1.5 h-3.5 w-3.5" />
-                                {ui.stopMic} ({String(Math.floor(recordSeconds / 60)).padStart(2, "0")}:
-                                {String(recordSeconds % 60).padStart(2, "0")})
-                              </>
-                            ) : (
-                              <>
-                                <Mic className="mr-1.5 h-3.5 w-3.5" />
-                                {ui.startMic}
-                              </>
-                            )}
-                          </Button>
-                        </div>
+                      {/* Voice-first primary recording control */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-secondary/35 p-3">
                         <Button
-                          onClick={() => void handleAiSubmit(card.question)}
+                          type="button"
+                          size="sm"
+                          variant={recording ? "destructive" : "default"}
+                          onClick={recording ? stopRecording : () => void startRecording()}
+                        >
+                          {recording ? (
+                            <>
+                              <Square className="mr-1.5 h-3.5 w-3.5" />
+                              {ui.stopMic} ({String(Math.floor(recordSeconds / 60)).padStart(2, "0")}:
+                              {String(recordSeconds % 60).padStart(2, "0")})
+                            </>
+                          ) : (
+                            <>
+                              <Mic className="mr-1.5 h-3.5 w-3.5" />
+                              {ui.startMic}
+                            </>
+                          )}
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => void handleAiSubmit(activeFollowUp ?? card.question)}
                           disabled={aiLoading || !submission.trim()}
                         >
                           <Send className="mr-1.5 h-3.5 w-3.5" />
@@ -1297,8 +1793,19 @@ export function SkillLearningStudio({
                       </div>
                       {micError && <p className="text-xs text-destructive">{micError}</p>}
                       {recordedAudioUrl && (
-                        <audio controls src={recordedAudioUrl} className="h-9 w-full" />
+                        <div className="space-y-1 rounded-xl border border-border bg-card p-2.5">
+                          <p className="text-[11px] font-medium text-muted-foreground">
+                            {ui.yourRecording}
+                          </p>
+                          <audio controls src={recordedAudioUrl} className="h-9 w-full" />
+                        </div>
                       )}
+                      <textarea
+                        value={submission}
+                        onChange={(e) => setSubmission(e.target.value)}
+                        placeholder={ui.writePlaceholder}
+                        className="min-h-[170px] flex-1 w-full resize-y rounded-xl border border-border bg-background p-3.5 text-sm leading-relaxed outline-none focus:border-foreground/40"
+                      />
                       {aiError && <p className="text-xs text-destructive">{aiError}</p>}
                       {aiEval && (
                         <div className="space-y-2.5 rounded-xl border border-border bg-secondary/35 p-4 text-sm">
@@ -1309,9 +1816,28 @@ export function SkillLearningStudio({
                             </span>
                           </div>
                           <p className="leading-relaxed text-muted-foreground">{aiEval.feedback}</p>
-                          <div className="rounded-lg border border-border bg-card p-2.5 text-xs">
-                            <span className="font-semibold">{ui.guidingQ}: </span>
-                            {aiEval.guidingQuestion}
+                          <div className="space-y-2 rounded-lg border border-border bg-card p-2.5 text-xs">
+                            <div>
+                              <span className="font-semibold">{ui.guidingQ}: </span>
+                              {aiEval.guidingQuestion}
+                            </div>
+                            {aiEval.guidingQuestion && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs"
+                                onClick={() => {
+                                  setActiveFollowUp(aiEval.guidingQuestion);
+                                  setSubmission("");
+                                  setRecordedAudioUrl(null);
+                                  setAiEval(null);
+                                }}
+                              >
+                                <MessageSquarePlus className="mr-1.5 h-3.5 w-3.5" />
+                                {ui.replyFollowUp}
+                              </Button>
+                            )}
                           </div>
                           {aiEval.upgradedPhrases?.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 pt-1">

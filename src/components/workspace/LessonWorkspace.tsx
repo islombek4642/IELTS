@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { BookOpen, ChevronDown, Lock, X } from "lucide-react";
+import { BookOpen, ChevronDown, Lock, Maximize2, Minimize2, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n/I18nProvider";
 import {
   pickLocalized,
@@ -41,6 +41,20 @@ export function LessonWorkspace({
   const [showToolkit, setShowToolkit] = useState(false);
   const [showPrompt, setShowPrompt] = useState(true);
   const [showMobileTutor, setShowMobileTutor] = useState(false);
+  const [focusMode, setFocusMode] = useState(false);
+
+  const toggleFocusMode = (next: boolean) => {
+    setFocusMode(next);
+    document.documentElement.dataset.examFocus = next ? "true" : "false";
+    window.dispatchEvent(new CustomEvent("exam-focus-change", { detail: next }));
+  };
+
+  useEffect(() => {
+    return () => {
+      document.documentElement.dataset.examFocus = "false";
+      window.dispatchEvent(new CustomEvent("exam-focus-change", { detail: false }));
+    };
+  }, []);
   const [toolkitChunk, setToolkitChunk] = useState<ToolkitChunk>(
     moduleItem.toolkit[lesson.currentStep]
   );
@@ -275,19 +289,49 @@ export function LessonWorkspace({
             </h1>
           </div>
 
-          <Button
-            type="button"
-            variant={showToolkit ? "default" : "outline"}
-            size="sm"
-            onClick={() => setShowToolkit((prev) => !prev)}
-          >
-            <BookOpen className="h-4 w-4" />
-            {t.workspace.tabs.toolkit}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant={focusMode ? "default" : "outline"}
+              size="sm"
+              onClick={() => toggleFocusMode(!focusMode)}
+            >
+              {focusMode ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
+              {focusMode
+                ? locale === "uz"
+                  ? "Fokusdan chiqish"
+                  : locale === "ru"
+                  ? "Выйти из фокуса"
+                  : "Exit focus"
+                : locale === "uz"
+                ? "Fokus rejimi"
+                : locale === "ru"
+                ? "Режим фокуса"
+                : "Focus mode"}
+            </Button>
+            <Button
+              type="button"
+              variant={showToolkit ? "default" : "outline"}
+              size="sm"
+              onClick={() => setShowToolkit((prev) => !prev)}
+            >
+              <BookOpen className="h-4 w-4" />
+              {t.workspace.tabs.toolkit}
+            </Button>
+          </div>
         </div>
 
         {/* Sticky 6-Step Stepper */}
-        <div className="sticky top-[58px] z-30 rounded-2xl border border-border/80 bg-card/90 backdrop-blur-md px-3 py-2 shadow-xs">
+        <div
+          className={cn(
+            "sticky z-30 rounded-2xl border border-border/80 bg-card/90 backdrop-blur-md px-3 py-2 shadow-xs",
+            focusMode ? "top-3" : "top-[58px]"
+          )}
+        >
           <StepStepper
             activeStep={activeStep}
             onSelectStep={setActiveStep}
