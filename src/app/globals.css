@@ -1,0 +1,349 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #f2ede6;
+  --foreground: #1b1a18;
+  --card: #faf8f4;
+  --card-foreground: #1b1a18;
+  --popover: #faf8f4;
+  --popover-foreground: #1b1a18;
+  --primary: #1d1c1a;
+  --primary-foreground: #faf8f4;
+  --secondary: #eae3d9;
+  --secondary-foreground: #1b1a18;
+  --muted: #eae3d9;
+  --muted-foreground: #6f675e;
+  --accent: #e5ddd1;
+  --accent-foreground: #1b1a18;
+  --warm-bronze: #856d54;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #dfd6ca;
+  --input: #dfd6ca;
+  --ring: #856d54;
+  --radius: 1.5rem;
+}
+
+.dark {
+  --background: #121110;
+  --foreground: #f5f1eb;
+  --card: #1b1917;
+  --card-foreground: #f5f1eb;
+  --popover: #1b1917;
+  --popover-foreground: #f5f1eb;
+  --primary: #f5f1eb;
+  --primary-foreground: #161513;
+  --secondary: #25221f;
+  --secondary-foreground: #f5f1eb;
+  --muted: #25221f;
+  --muted-foreground: #a59c92;
+  --accent: #2c2824;
+  --accent-foreground: #f5f1eb;
+  --warm-bronze: #c2a68a;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #2e2a26;
+  --input: #2e2a26;
+  --ring: #c2a68a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-warm-bronze: var(--warm-bronze);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-editorial-serif);
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.dark-to-light::view-transition-old(root) {
+  z-index: 2;
+}
+
+html.dark-to-light::view-transition-new(root) {
+  z-index: 1;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.mock-html-content {
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--foreground);
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.mock-html-content h1,
+.mock-html-content h2,
+.mock-html-content h3,
+.mock-html-content h4,
+.mock-html-content .passage-title,
+.mock-html-content .q-group-header {
+  font-weight: 600;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+  color: var(--foreground);
+}
+
+.mock-html-content p {
+  margin-bottom: 0.75rem;
+}
+
+.mock-html-content ul,
+.mock-html-content ol {
+  padding-left: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.mock-html-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.75rem 0;
+  font-size: 0.78rem;
+}
+
+.mock-html-content th,
+.mock-html-content td {
+  border: 1px solid var(--border);
+  padding: 0.3rem 0.35rem;
+  text-align: left;
+  vertical-align: middle;
+}
+
+.mock-html-content input[type="text"],
+.mock-html-content input:not([type]),
+.mock-html-content select {
+  display: inline-block;
+  min-width: 110px;
+  max-width: 240px;
+  padding: 0.25rem 0.6rem;
+  margin: 0.15rem 0.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background-color: var(--background);
+  color: var(--foreground);
+  font-size: 0.875rem;
+}
+
+.mock-html-content input[type="text"]:focus,
+.mock-html-content input:not([type]):focus,
+.mock-html-content select:focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.mock-html-content label {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.mock-html-content label:hover {
+  background-color: var(--secondary);
+}
+
+.mock-html-content input[type="radio"],
+.mock-html-content input[type="checkbox"] {
+  margin-top: 0.25rem;
+  accent-color: var(--primary);
+}
+
+.mock-html-content td:has(> input[type="radio"]),
+.mock-html-content td:has(> input[type="checkbox"]),
+.mock-html-content td:has(input[type="radio"]:only-child),
+.mock-html-content td:has(input[type="checkbox"]:only-child) {
+  cursor: pointer;
+  transition: background-color 120ms;
+}
+
+.mock-html-content td:has(> input[type="radio"]):hover,
+.mock-html-content td:has(> input[type="checkbox"]):hover,
+.mock-html-content td:has(input[type="radio"]:only-child):hover,
+.mock-html-content td:has(input[type="checkbox"]:only-child):hover {
+  background-color: var(--secondary);
+}
+
+.mock-html-content .question,
+.mock-html-content .q-group,
+.mock-html-content .question-item {
+  padding: 0.85rem;
+  margin-bottom: 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--secondary) 35%, transparent);
+}
+
+.mock-html-content .drop-zone,
+.mock-html-content .summary-drop-zone,
+.mock-html-content .heading-drop-zone,
+.mock-html-content .paragraph-drop-zone,
+.mock-html-content .passage-drag-zone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 110px;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1.5px dashed color-mix(in srgb, var(--foreground) 35%, transparent);
+  background-color: var(--background);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: border-color 150ms, background-color 150ms;
+}
+
+.mock-html-content .drop-zone:hover,
+.mock-html-content .summary-drop-zone:hover,
+.mock-html-content .heading-drop-zone:hover,
+.mock-html-content .paragraph-drop-zone:hover {
+  border-color: var(--foreground);
+  background-color: var(--secondary);
+}
+
+.mock-html-content .drop-zone.filled,
+.mock-html-content .summary-drop-zone.filled,
+.mock-html-content .heading-drop-zone.filled,
+.mock-html-content .paragraph-drop-zone.filled {
+  border-style: solid;
+  border-color: var(--primary);
+  background-color: color-mix(in srgb, var(--primary) 10%, var(--background));
+  font-weight: 500;
+}
+
+.mock-html-content .matching-options-list,
+.mock-html-content .drag-options-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background-color: var(--card);
+}
+
+.mock-html-content .drag-item,
+.mock-html-content .heading-drag-item,
+.mock-html-content .drag-heading,
+.mock-html-content .draggable-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background-color: var(--secondary);
+  color: var(--foreground);
+  font-size: 0.8125rem;
+  cursor: grab;
+  user-select: none;
+  transition: border-color 150ms, background-color 150ms, transform 120ms;
+}
+
+.mock-html-content .drag-item:hover,
+.mock-html-content .heading-drag-item:hover,
+.mock-html-content .drag-heading:hover,
+.mock-html-content .draggable-option:hover {
+  border-color: var(--foreground);
+}
+
+.mock-html-content .drag-item.is-selected,
+.mock-html-content .heading-drag-item.is-selected,
+.mock-html-content .drag-heading.is-selected,
+.mock-html-content .draggable-option.is-selected {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.mock-html-content .drag-item.is-used,
+.mock-html-content .heading-drag-item.is-used,
+.mock-html-content .drag-heading.is-used,
+.mock-html-content .draggable-option.is-used {
+  opacity: 0.35;
+  text-decoration: line-through;
+  pointer-events: none;
+}
+
+.mock-html-content .t-qmark,
+.mock-html-content .t-note {
+  display: none !important;
+}
+
+.mock-html-content .para-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding: 0 0.35rem;
+  margin-right: 0.5rem;
+  border-radius: 0.375rem;
+  background-color: var(--secondary);
+  border: 1px solid var(--border);
+  font-weight: 700;
+  font-size: 0.8125rem;
+}
+
+.mock-html-content .q-num,
+.mock-html-content .q-num-badge,
+.mock-html-content .tf-question-number {
+  display: inline-block;
+  font-weight: 700;
+  margin-right: 0.45rem;
+  color: var(--foreground);
+}
+
+.mock-html-content .q-item {
+  margin-bottom: 0.75rem;
+}
+
+.mock-html-content .drag-item.is-reused::after,
+.mock-html-content .heading-drag-item.is-reused::after,
+.mock-html-content .drag-heading.is-reused::after,
+.mock-html-content .draggable-option.is-reused::after {
+  content: " ×" attr(data-used-count);
+  margin-left: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  opacity: 0.75;
+}
