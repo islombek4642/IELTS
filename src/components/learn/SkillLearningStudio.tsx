@@ -12,8 +12,11 @@ import {
   ChevronDown,
   Clock,
   Compass,
+  Eraser,
   FileBarChart2,
+  FileText,
   Headphones,
+  Highlighter,
   Layers,
   Lock,
   Maximize2,
@@ -218,6 +221,11 @@ const LABELS = {
     exitConfirmBody: "Hali tekshirilmagan javoblaringiz bor. Chiqsangiz ham davom etasizmi?",
     exitConfirmYes: "Ha, chiqish",
     exitConfirmNo: "Mashqda qolish",
+    transcriptBtn: "Original transkripsiya",
+    transcriptLoading: "Audio transkripsiya qilinmoqda...",
+    transcriptError: "Transkripsiyani yuklab bo‘lmadi.",
+    highlightBtn: "Highlight",
+    clearHighlights: "Tozalash",
   },
   ru: {
     strategyTitle: "Стратегия и ловушки",
@@ -263,6 +271,11 @@ const LABELS = {
     exitConfirmBody: "У вас есть непроверенные ответы. Всё равно выйти?",
     exitConfirmYes: "Да, выйти",
     exitConfirmNo: "Остаться",
+    transcriptBtn: "Оригинальная транскрипция",
+    transcriptLoading: "Расшифровка аудио...",
+    transcriptError: "Не удалось загрузить транскрипцию.",
+    highlightBtn: "Выделить",
+    clearHighlights: "Очистить",
   },
   en: {
     strategyTitle: "Strategy & common traps",
@@ -308,6 +321,11 @@ const LABELS = {
     exitConfirmBody: "You have unchecked work in progress. Exit anyway?",
     exitConfirmYes: "Yes, exit",
     exitConfirmNo: "Stay",
+    transcriptBtn: "Original transcript",
+    transcriptLoading: "Transcribing audio...",
+    transcriptError: "Could not load transcript.",
+    highlightBtn: "Highlight",
+    clearHighlights: "Clear",
   },
 } as const;
 
@@ -366,7 +384,14 @@ export function SkillLearningStudio({
   const [completedDrills, setCompletedDrills] = useState<Record<string, boolean>>({});
   const [readingView, setReadingView] = useState<"split" | "passage" | "questions">("split");
   const [playbackRate, setPlaybackRate] = useState(1);
+  const [transcriptHtml, setTranscriptHtml] = useState<string | null>(null);
+  const [transcriptLoading, setTranscriptLoading] = useState(false);
+  const [transcriptError, setTranscriptError] = useState<string | null>(null);
+  const [showTranscript, setShowTranscript] = useState(false);
+  const [highlightMode, setHighlightMode] = useState(false);
+  const [highlightCount, setHighlightCount] = useState(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const passageRef = useRef<HTMLDivElement | null>(null);
   const drillContainerRef = useRef<HTMLDivElement | null>(null);
 
   // Practice Focus Mode
@@ -833,6 +858,76 @@ export function SkillLearningStudio({
     }
   };
 
+  const fetchTranscript = async (drillId: string) => {
+    setTranscriptLoading(true);
+    setTranscriptError(null);
+    try {
+      const res = await fetch("/api/learn/transcript", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ drillId }),
+      });
+      const data = (await res.json()) as { transcriptHtml?: string; error?: string };
+      if (!res.ok || !data.transcriptHtml) {
+        throw new Error(data.error || ui.transcriptError);
+      }
+      setTranscriptHtml(data.transcriptHtml);
+    } catch (err) {
+      setTranscriptError(err instanceof Error ? err.message : ui.transcriptError);
+    } finally {
+      setTranscriptLoading(false);
+    }
+  };
+
+  const handlePassageMouseUp = () => {
+    if (!highlightMode || !passageRef.current) return;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    if (!passageRef.current.contains(range.commonAncestorContainer)) return;
+
+    const mark = document.createElement("mark");
+    mark.className =
+      "ielts-user-highlight rounded bg-amber-200/80 px-0.5 text-foreground dark:bg-amber-500/35 cursor-pointer";
+    try {
+      range.surroundContents(mark);
+    } catch {
+      const frag = range.extractContents();
+      mark.appendChild(frag);
+      range.insertNode(mark);
+    }
+    sel.removeAllRanges();
+    setHighlightCount(
+      passageRef.current.querySelectorAll("mark.ielts-user-highlight").length
+    );
+  };
+
+  const handlePassageClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    const mark = target?.closest("mark.ielts-user-highlight");
+    if (!mark || !passageRef.current) return;
+    const parent = mark.parentNode;
+    if (!parent) return;
+    while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+    parent.removeChild(mark);
+    parent.normalize();
+    setHighlightCount(
+      passageRef.current.querySelectorAll("mark.ielts-user-highlight").length
+    );
+  };
+
+  const clearAllHighlights = () => {
+    if (!passageRef.current) return;
+    passageRef.current.querySelectorAll("mark.ielts-user-highlight").forEach((mark) => {
+      const parent = mark.parentNode;
+      if (!parent) return;
+      while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+      parent.removeChild(mark);
+      parent.normalize();
+    });
+    setHighlightCount(0);
+  };
+
   const handleDrillCheck = async () => {
     if (!activeDrill || checkingDrill) return;
     setCheckingDrill(true);
@@ -851,6 +946,12 @@ export function SkillLearningStudio({
         try {
           window.localStorage.setItem(COMPLETED_DRILLS_KEY, JSON.stringify(nextDone));
         } catch {}
+        if (skill === "listening") {
+          setShowTranscript(true);
+          if (!transcriptHtml) {
+            void fetchTranscript(activeDrill.id);
+          }
+        }
       }
     } finally {
       setCheckingDrill(false);
@@ -1056,6 +1157,10 @@ export function SkillLearningStudio({
                             setAnswers({});
                             setDrillResult(null);
                             setShowDrillDetails(false);
+                            setTranscriptHtml(null);
+                            setTranscriptError(null);
+                            setShowTranscript(false);
+                            setHighlightCount(0);
                           }}
                           className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition-colors ${
                             activeDrillIdx === idx
@@ -1105,7 +1210,24 @@ export function SkillLearningStudio({
                           %
                         </Badge>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {skill === "listening" && (
+                          <Button
+                            type="button"
+                            variant={showTranscript ? "default" : "outline"}
+                            size="sm"
+                            onClick={() => {
+                              const next = !showTranscript;
+                              setShowTranscript(next);
+                              if (next && activeDrill && !transcriptHtml && !transcriptLoading) {
+                                void fetchTranscript(activeDrill.id);
+                              }
+                            }}
+                          >
+                            <FileText className="mr-1.5 h-3.5 w-3.5" />
+                            {ui.transcriptBtn}
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           variant="outline"
@@ -1128,6 +1250,10 @@ export function SkillLearningStudio({
                               setAnswers({});
                               setDrillResult(null);
                               setShowDrillDetails(false);
+                              setTranscriptHtml(null);
+                              setTranscriptError(null);
+                              setShowTranscript(false);
+                              setHighlightCount(0);
                             }}
                           >
                             {ui.nextDrill} (#{activeDrillIdx + 2})
@@ -1137,6 +1263,20 @@ export function SkillLearningStudio({
                       </div>
                     </div>
                   </CardHeader>
+                  {skill === "listening" && showTranscript && (
+                    <CardContent className="border-t border-border pt-3">
+                      {transcriptLoading ? (
+                        <p className="text-xs text-muted-foreground">{ui.transcriptLoading}</p>
+                      ) : transcriptError ? (
+                        <p className="text-xs text-destructive">{transcriptError}</p>
+                      ) : transcriptHtml ? (
+                        <div
+                          className="max-h-72 overflow-y-auto rounded-xl border border-border bg-secondary/25 p-4 text-xs leading-relaxed space-y-2"
+                          dangerouslySetInnerHTML={{ __html: transcriptHtml }}
+                        />
+                      ) : null}
+                    </CardContent>
+                  )}
                   {showDrillDetails && (
                     <CardContent className="pt-0">
                       <div className="max-h-56 overflow-auto rounded-xl border border-border">
@@ -1324,13 +1464,44 @@ export function SkillLearningStudio({
                       }`}
                     >
                       <CardHeader className="pb-2">
-                        <CardTitle className="text-base">
-                          {ui.passageHeading} — {activeDrill.title}
-                        </CardTitle>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <CardTitle className="text-base">
+                            {ui.passageHeading} — {activeDrill.title}
+                          </CardTitle>
+                          <div className="flex items-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={highlightMode ? "default" : "outline"}
+                              className="h-7 px-2.5 text-xs"
+                              onClick={() => setHighlightMode((v) => !v)}
+                            >
+                              <Highlighter className="mr-1 h-3 w-3" />
+                              {ui.highlightBtn}
+                            </Button>
+                            {highlightCount > 0 && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-xs"
+                                onClick={clearAllHighlights}
+                              >
+                                <Eraser className="mr-1 h-3 w-3" />
+                                {ui.clearHighlights} ({highlightCount})
+                              </Button>
+                            )}
+                          </div>
+                        </div>
                       </CardHeader>
                       <CardContent className="min-w-0">
                         <div
-                          className="mock-html-content"
+                          ref={passageRef}
+                          onMouseUp={handlePassageMouseUp}
+                          onClick={handlePassageClick}
+                          className={`mock-html-content ${
+                            highlightMode ? "select-text cursor-text" : ""
+                          }`}
                           dangerouslySetInnerHTML={{ __html: activeDrill.passageHtml ?? "" }}
                         />
                       </CardContent>
